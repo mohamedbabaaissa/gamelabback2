@@ -1,0 +1,39 @@
+{
+  "name": "gamelab-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "seed:admin": "node src/seedAdmin.js",
+    "seed:categories": "node src/seedCategories.js",
+    "seed:demo-products": "node src/seedProducts.js",
+    "test": "node --test",
+    "build": "node scripts/check-syntax.js",
+    "test:watch": "node --test --watch"
+  },
+  "dependencies": {
+    "argon2": "^0.44.0",
+    "cloudinary": "^2.5.1",
+    "compression": "^1.7.4",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-async-errors": "^3.1.1",
+    "express-rate-limit": "^7.5.0",
+    "express-validator": "^7.2.1",
+    "helmet": "^8.0.0",
+    "mongoose": "^9.13.4",
+    "multer": "^2.0.2",
+    "nodemailer": "^10.6.3"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^12.0.0",
+    "supertest": "^7.3.2"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  }
+}

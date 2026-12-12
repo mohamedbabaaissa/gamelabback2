@@ -1,0 +1,2 @@
+import 'dotenv/config';import {connectDB} from './config/db.js';import {Category} from './models/index.js';
+const categories=[['mice','Gaming Mice'],['keyboards','Keyboards'],['headsets','Headsets'],['controllers','Controllers'],['monitors','Monitors'],['gaming-pcs','Gaming PCs'],['accessories','Accessories']];await connectDB();for(const[slug,name]of categories)await Category.updateOne({_id:slug},{$setOnInsert:{_id:slug,slug,name,status:'Active'}},{upsert:true});console.log(`Seeded ${categories.length} initial categories.`);process.exit(0);

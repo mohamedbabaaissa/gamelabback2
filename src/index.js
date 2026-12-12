@@ -1,0 +1,11 @@
+import 'dotenv/config';
+import {connectDB} from './config/db.js';
+import app from './app.js';
+import {processOutbox} from './services/email.js';
+if(!process.env.SESSION_SECRET||process.env.SESSION_SECRET.length<32)throw new Error('Set SESSION_SECRET to a random value of at least 32 characters.');
+if(!process.env.FRONTEND_URL)throw new Error('Set FRONTEND_URL to the browser origin allowed to use this API.');
+if(process.env.NODE_ENV==='production'&&(!process.env.FRONTEND_URL.startsWith('https://')||!(process.env.API_ORIGIN||'').startsWith('https://')))throw new Error('Production FRONTEND_URL and API_ORIGIN must use HTTPS.');
+if((process.env.COOKIE_SAME_SITE||'lax').toLowerCase()==='none'&&process.env.NODE_ENV!=='production')throw new Error('SameSite=None cookies require production HTTPS.');
+await connectDB();
+const port=Number(process.env.PORT||4000);app.listen(port,()=>console.log(`GameLab API listening on ${port}`));
+setInterval(()=>processOutbox().catch(e=>console.error('outbox worker error',e)),5000).unref();
