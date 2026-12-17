@@ -1,5 +1,6 @@
 import { Idempotency, Order, Outbox, Product, StoreSettings } from '../models/index.js';
 import { activeDeal } from '../services/pricing.js';
+import { deliveryPrice } from '../services/delivery.js';
 import { verifyTurnstile } from '../services/turnstile.js';
 const errorResponse=(res,error)=>res.status(error.status||400).json({message:error.status?error.message:'Request could not be completed.'});
 const settings=async()=>{let value=await StoreSettings.findOne();if(!value)value=await StoreSettings.create({});return value;};
@@ -18,7 +19,9 @@ export async function createOrder(req,res){
  const combined=new Map();for(const item of items){const id=String(item?.productId||''),qty=Number(item?.qty);if(!id||!Number.isInteger(qty)||qty<1||qty>10)return res.status(422).json({message:'Invalid product quantity.'});combined.set(id,(combined.get(id)||0)+qty);}
  if([...combined.values()].reduce((a,b)=>a+b,0)>20)return res.status(422).json({message:'An order can contain at most 20 units in total.'});
  const pricedItems=[];for(const[id,qty]of combined){if(qty>10)return res.status(422).json({message:'A maximum of 10 units per product is allowed.'});const product=await Product.findById(id);if(!product||!product.active)return res.status(409).json({message:'A product in your cart is no longer available.'});if(product.stock<qty)return res.status(409).json({message:`Insufficient stock for ${product.name}.`});const store=await settings(),deal=activeDeal(product,store.storefront),price=deal?.price??product.price;pricedItems.push({productId:product.id,name:product.name,brand:product.brand,image:product.image,qty,price,regularPrice:deal?.oldPrice??price});}
- const subtotal=pricedItems.reduce((sum,item)=>sum+item.price*item.qty,0),delivery=['standard','express','pickup'].includes(address.delivery)?address.delivery:'standard',shippingCost=delivery==='pickup'?0:delivery==='express'?1500:subtotal>=7000?0:800,total=subtotal+shippingCost;
+ const subtotal=pricedItems.reduce((sum,item)=>sum+item.price*item.qty,0),delivery=['standard','express','pickup'].includes(address.delivery)?address.delivery:'standard',shippingCost=deliveryPrice(address.wilaya,address.deliverTo);
+ if(shippingCost===null)return res.status(422).json({message:'Delivery is not available for the selected wilaya and destination.'});
+ const total=subtotal+shippingCost;
  const reserved=[];let idempotency=null,savedOrder=null;
  try{
   if(key){try{idempotency=await Idempotency.create({key});}catch(error){if(error.code===11000){const prior=await Idempotency.findOne({key});if(prior?.orderId){const old=await Order.findById(prior.orderId);if(old&&(!old.userId||String(old.userId)===String(req.user?._id)))return res.status(200).json(orderView(old));}return res.status(409).json({message:'This checkout is already being processed. Please retry shortly.'});}throw error;}}
