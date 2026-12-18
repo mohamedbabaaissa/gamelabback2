@@ -11,8 +11,11 @@ import {errorHandler,sanitize,logActivity} from './middleware/security.js';
 import {MongoRateStore} from './services/rateStore.js';
 const app=express();
 const localApiOrigin=`http://localhost:${process.env.PORT||4000}`;
+const configuredFrontendOrigin=process.env.FRONTEND_URL?new URL(process.env.FRONTEND_URL).origin:null;
+if(process.env.NODE_ENV==='production'&&!configuredFrontendOrigin)throw new Error('FRONTEND_URL must be configured in production.');
+const allowedFrontendOrigins=new Set([configuredFrontendOrigin,...(process.env.NODE_ENV==='production'?[]:['http://localhost:5173'])].filter(Boolean));
 // Number of reverse proxies in front of this server (Render only = 1; Vercel rewrite + Render = 2).
-app.set('trust proxy',Number(process.env.TRUST_PROXY_HOPS||1));app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],baseUri:["'self'"],objectSrc:["'none'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'",'https://fonts.googleapis.com'],fontSrc:["'self'",'https://fonts.gstatic.com','data:'],imgSrc:["'self'",'data:','blob:','https:'],connectSrc:["'self'",process.env.API_ORIGIN||localApiOrigin],upgradeInsecureRequests:process.env.NODE_ENV==='production'?[]:null}}}));app.use(compression());app.use(cors({origin:process.env.FRONTEND_URL,credentials:true,exposedHeaders:['X-Total-Count','X-Page','X-Page-Size','X-Page-Count']}));app.use(express.json({limit:'1mb'}));app.use(cookieParser(process.env.SESSION_SECRET));app.use(sanitize);
+app.set('trust proxy',Number(process.env.TRUST_PROXY_HOPS||1));app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],baseUri:["'self'"],objectSrc:["'none'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'",'https://fonts.googleapis.com'],fontSrc:["'self'",'https://fonts.gstatic.com','data:'],imgSrc:["'self'",'data:','blob:','https:'],connectSrc:["'self'",process.env.API_ORIGIN||localApiOrigin],upgradeInsecureRequests:process.env.NODE_ENV==='production'?[]:null}}}));app.use(compression());app.use(cors({origin(origin,callback){if(!origin)return callback(null,false);let normalized;try{normalized=new URL(origin).origin;}catch{return callback(null,false);}return callback(null,allowedFrontendOrigins.has(normalized));},credentials:true,exposedHeaders:['X-Total-Count','X-Page','X-Page-Size','X-Page-Count']}));app.use(express.json({limit:'1mb'}));app.use(cookieParser(process.env.SESSION_SECRET));app.use(sanitize);
 const apiRateLimit=rateLimit({windowMs:15*60*1000,limit:600,standardHeaders:true,legacyHeaders:false,message:{message:'Too many requests. Try again later.'}});
 const writeRateLimit=rateLimit({windowMs:15*60*1000,limit:60,standardHeaders:true,legacyHeaders:false,message:{message:'Too many changes. Try again later.'}});
 // Sensitive limits are stored in MongoDB so they survive restarts and are shared by every instance.
@@ -27,11 +30,9 @@ app.use('/api/auth/register',registrationRateLimit);
 app.use('/api',(req,res,next)=>['POST','PATCH','PUT','DELETE'].includes(req.method)?writeRateLimit(req,res,next):next());
 app.use('/api',(req,res,next)=>{
   if(!['POST','PATCH','PUT','DELETE'].includes(req.method))return next();
-  const configuredOrigin=process.env.FRONTEND_URL;
   const requestOrigin=req.get('origin')||req.get('referer');
-  if(!configuredOrigin)return next();
   if(!requestOrigin)return process.env.NODE_ENV==='test'?next():res.status(403).json({message:'Request origin is required.'});
-  try{if(new URL(requestOrigin).origin!==new URL(configuredOrigin).origin)return res.status(403).json({message:'Request origin is not allowed.'});}
+  try{if(!allowedFrontendOrigins.has(new URL(requestOrigin).origin))return res.status(403).json({message:'Request origin is not allowed.'});}
   catch{return res.status(403).json({message:'Request origin is not allowed.'});}
   next();
 });
