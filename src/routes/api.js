@@ -12,7 +12,7 @@ import { uploadImage, persistImage } from '../services/uploads.js';
 const r = Router();
 const err = (res, e) => { if (e.code === 11000) return res.status(409).json({ message: 'A record with those details already exists.' }); if (e.name === 'ValidationError' || e.name === 'CastError') return res.status(422).json({ message: 'Invalid input.' }); return res.status(e.status && e.status < 500 ? e.status : 500).json({ message: e.status && e.status < 500 ? 'Request could not be completed.' : 'Server error.' }); };
 const pick = (source, fields) => Object.fromEntries(fields.filter(key => Object.hasOwn(source || {}, key)).map(key => [key, source[key]]));
-const productFields = ['name', 'brand', 'category', 'categoryLabel', 'description', 'price', 'oldPrice', 'discount', 'stock', 'image', 'images', 'featured', 'isNew', 'tags'];
+const productFields = ['name', 'brand', 'category', 'categoryLabel', 'description', 'price', 'oldPrice', 'discount', 'stock', 'image', 'images', 'colors', 'lengths', 'featured', 'isNew', 'tags'];
 const categoryFields = ['name', 'slug', 'description', 'image', 'status', 'featured'];
 const packFields = ['name', 'description', 'productIds', 'price', 'active'];
 const hasFields = (value, fields) => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).some(key => fields.includes(key));
